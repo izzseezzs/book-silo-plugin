@@ -7,9 +7,17 @@ Unofficial: not affiliated with Silo or Chaptarr.
 
 ## Install
 
-1. Download the file for your server from
-   [Releases](https://github.com/izzseezzs/book-silo-plugin/releases): `amd64`
-   for Intel and AMD, `arm64` for ARM. Upload it in Silo under Admin > Plugins.
+1. In Silo, open Admin > Plugins and add this repository, then install
+   **Chaptarr** from the catalog. Silo then also finds new versions:
+
+   ```
+   https://raw.githubusercontent.com/izzseezzs/book-silo-plugin/main/index.json
+   ```
+
+   Or download the file for your server from
+   [Releases](https://github.com/izzseezzs/book-silo-plugin/releases) (`amd64`
+   for Intel and AMD, `arm64` for ARM) and upload it there. Uploaded copies get
+   no updates.
 2. In the plugin's settings, enter the Chaptarr URL and API key (Chaptarr:
    Settings > General), then use Check Connection.
 3. Open **Books** in the sidebar.
@@ -43,7 +51,8 @@ serves the page without Silo. It treats every visitor as an admin, so keep it
 on 127.0.0.1.
 
 To release, set the version in `manifest.json`, `main.go` and `build.sh`, then
-push a tag such as `v1.2.3`. GitHub builds and publishes it.
+push a tag such as `v1.2.3`. GitHub builds and publishes it, and
+updates `index.json`.
 
 ## License
 

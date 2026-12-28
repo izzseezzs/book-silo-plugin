@@ -1,0 +1,154 @@
+{
+  "plugins": [
+    {
+      "manifest": {
+        "plugin_id": "local.chaptarr",
+        "version": "0.4.2",
+        "silo_api_version": "v1",
+        "metadata": {
+          "configuration_check": true
+        },
+        "supported_platforms": [
+          {
+            "os": "linux",
+            "arch": "amd64"
+          },
+          {
+            "os": "linux",
+            "arch": "arm64"
+          }
+        ],
+        "presentation": {
+          "display_name": "Chaptarr",
+          "summary": "Find and add audiobooks and ebooks with Chaptarr, and scan them into Silo when they arrive.",
+          "publisher_name": "silo-chaptarr contributors",
+          "license_spdx": "MIT"
+        },
+        "capabilities": [
+          {
+            "type": "http_routes.v1",
+            "id": "books",
+            "display_name": "Books",
+            "description": "Page to find and add books with Chaptarr."
+          },
+          {
+            "type": "scan_source.v1",
+            "id": "imports",
+            "display_name": "Chaptarr",
+            "description": "Scans folders when Chaptarr imports or renames books.",
+            "metadata": {
+              "scan_source": {
+                "summary": "Scan books into Silo when Chaptarr imports or renames them. Uses the server from the plugin settings.",
+                "delivery_modes": [
+                  "poll"
+                ],
+                "connection": "none"
+              }
+            }
+          }
+        ],
+        "http_routes": [
+          {
+            "id": "page",
+            "method": "GET",
+            "path": "/books",
+            "access": "authenticated",
+            "navigable": true,
+            "navigation_label": "Books",
+            "navigation_kind": "user"
+          },
+          {
+            "id": "setup",
+            "method": "GET",
+            "path": "/api/setup",
+            "access": "authenticated"
+          },
+          {
+            "id": "search",
+            "method": "GET",
+            "path": "/api/search",
+            "access": "authenticated"
+          },
+          {
+            "id": "books",
+            "method": "GET",
+            "path": "/api/books",
+            "access": "authenticated"
+          },
+          {
+            "id": "queue",
+            "method": "GET",
+            "path": "/api/queue",
+            "access": "authenticated"
+          },
+          {
+            "id": "cover",
+            "method": "GET",
+            "path": "/api/cover/*",
+            "access": "authenticated"
+          },
+          {
+            "id": "add",
+            "method": "POST",
+            "path": "/api/add",
+            "access": "authenticated"
+          },
+          {
+            "id": "find",
+            "method": "POST",
+            "path": "/api/find/*",
+            "access": "authenticated"
+          }
+        ],
+        "global_config_schema": [
+          {
+            "key": "chaptarr",
+            "title": "Chaptarr server",
+            "json_schema": "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"},\"api_key\":{\"type\":\"string\"},\"library\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+            "admin_form": {
+              "destination_fields": [
+                "url"
+              ],
+              "fields": [
+                {
+                  "key": "url",
+                  "label": "Chaptarr URL",
+                  "description": "As the Silo server reaches it, for example http://192.168.1.10:8789.",
+                  "control": 1,
+                  "placeholder": "http://192.168.1.10:8789",
+                  "required": true
+                },
+                {
+                  "key": "api_key",
+                  "label": "API key",
+                  "description": "In Chaptarr under Settings > General.",
+                  "control": 3,
+                  "required": true,
+                  "secret": true
+                },
+                {
+                  "key": "library",
+                  "label": "Library that gives access",
+                  "description": "The name of a Silo library. Users who can see it can use the Books page and add books. Admins always can. Empty means Audiobooks.",
+                  "control": 1,
+                  "placeholder": "Audiobooks"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "repo_url": "https://github.com/izzseezzs/book-silo-plugin",
+      "binaries": {
+        "linux/amd64": {
+          "url": "https://github.com/izzseezzs/book-silo-plugin/releases/download/v0.4.2/silo-chaptarr-linux-amd64",
+          "checksum": "c5767ea6483773b0e35274fd83f9ecd066c0cf02956daf7dbce1f612ed4ba867"
+        },
+        "linux/arm64": {
+          "url": "https://github.com/izzseezzs/book-silo-plugin/releases/download/v0.4.2/silo-chaptarr-linux-arm64",
+          "checksum": "f40da275a180e0c9ecdaa205ee78d92f7e4595ef4860d70580ea1891c3bb31bb"
+        }
+      }
+    }
+  ]
+}

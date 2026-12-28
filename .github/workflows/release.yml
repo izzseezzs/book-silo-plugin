@@ -1,4 +1,5 @@
-# Pushing a tag like v1.2.3 tests and builds the plugin and publishes a release.
+# Pushing a tag like v1.2.3 tests and builds the plugin, publishes a release and
+# points index.json, which Silo reads as a plugin repository, at it.
 name: Release
 on:
   push:
@@ -34,8 +35,20 @@ jobs:
           cat > notes.md <<'EOF'
           Chaptarr for Silo: find and add audiobooks and ebooks from a Books page in Silo.
 
-          **Install:** download `silo-chaptarr-linux-amd64` (Intel and AMD) or `silo-chaptarr-linux-arm64` (ARM), upload it under Admin > Plugins in Silo, then enter your Chaptarr URL and API key in the plugin's settings.
+          **Install:** add `https://raw.githubusercontent.com/izzseezzs/book-silo-plugin/main/index.json` as a plugin repository in Silo and install Chaptarr from the catalog. Or upload `silo-chaptarr-linux-amd64` (Intel and AMD) or `silo-chaptarr-linux-arm64` (ARM) under Admin > Plugins. Then enter your Chaptarr URL and API key in the plugin's settings.
 
           **Access:** admins, and everyone who can see the library named in the settings (`Audiobooks` by default), can open the page and add books.
           EOF
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md dist/*
+      - name: Update index.json on main
+        run: |
+          tools/index.sh dist/SHA256SUMS > /tmp/index.json
+          git fetch origin main
+          git checkout -B main origin/main
+          cp /tmp/index.json index.json
+          git add index.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Point index.json at $GITHUB_REF_NAME"
+          git push origin main
