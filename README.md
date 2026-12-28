@@ -7,7 +7,9 @@ Unofficial: not affiliated with Silo or Chaptarr.
 
 ## Install
 
-1. In Silo, open Admin > Plugins and upload `dist/silo-chaptarr-linux-amd64`.
+1. Download the file for your server from
+   [Releases](https://github.com/izzseezzs/book-silo-plugin/releases): `amd64`
+   for Intel and AMD, `arm64` for ARM. Upload it in Silo under Admin > Plugins.
 2. In the plugin's settings, enter the Chaptarr URL and API key (Chaptarr:
    Settings > General), then use Check Connection.
 3. Open **Books** in the sidebar.
@@ -39,6 +41,9 @@ takes up to 30 seconds. If Silo cannot answer, access is refused.
 `./build.sh [version]` tests and builds in the Go image. `tools/devserver`
 serves the page without Silo. It treats every visitor as an admin, so keep it
 on 127.0.0.1.
+
+To release, set the version in `manifest.json`, `main.go` and `build.sh`, then
+push a tag such as `v1.2.3`. GitHub builds and publishes it.
 
 ## License
 

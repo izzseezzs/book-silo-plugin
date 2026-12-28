@@ -1,0 +1,41 @@
+# Pushing a tag like v1.2.3 tests and builds the plugin and publishes a release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check that the tag matches the manifest
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version manifest.json)"
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#v}" -o "dist/silo-chaptarr-linux-$arch" .
+          done
+          cd dist && sha256sum silo-chaptarr-linux-* > SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          Chaptarr for Silo: find and add audiobooks and ebooks from a Books page in Silo.
+
+          **Install:** download `silo-chaptarr-linux-amd64` (Intel and AMD) or `silo-chaptarr-linux-arm64` (ARM), upload it under Admin > Plugins in Silo, then enter your Chaptarr URL and API key in the plugin's settings.
+
+          **Access:** admins, and everyone who can see the library named in the settings (`Audiobooks` by default), can open the page and add books.
+          EOF
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md dist/*
