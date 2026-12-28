@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Books</title>
+<style>
+  /* Colours and corners follow Silo's own theme. */
+  :root {
+    color-scheme:dark; --bg:#141417; --card:#1c1c20; --raised:#27272c; --line:rgb(255 255 255 / .09);
+    --text:#e8e8ec; --dim:#a1a1ab; --bad:#ff9a90; --ok:#86d9a4; --wait:#f0c674; --radius:.75rem;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; }
+  button, input { font:inherit; color:inherit; }
+  button { cursor:pointer; border:0; background:none; }
+  :focus-visible { outline:2px solid var(--text); outline-offset:3px; }
+  header, main { max-width:1400px; margin:0 auto; padding:0 clamp(16px, 4vw, 48px); }
+  header { padding-top:28px; }
+  .top { display:flex; align-items:baseline; justify-content:space-between; gap:16px; }
+  h1 { font-size:30px; font-weight:700; letter-spacing:-.02em; margin:0; }
+  .top a { color:var(--dim); text-decoration:none; }
+  .top a:hover { color:var(--text); }
+  .tabs { display:flex; gap:24px; margin-top:18px; border-bottom:1px solid var(--line); overflow-x:auto; }
+  .tabs button { padding:10px 0 12px; color:var(--dim); white-space:nowrap; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs button:focus-visible { outline-offset:-2px; }
+  .tabs button:hover { color:var(--text); }
+  .tabs [aria-current] { color:var(--text); font-weight:600; border-color:var(--text); }
+  main { padding-top:24px; padding-bottom:64px; }
+  form { position:relative; max-width:640px; }
+  form input { width:100%; height:52px; padding:0 112px 0 20px; background:var(--card); border:1px solid var(--line); border-radius:26px; }
+  form input::placeholder { color:var(--dim); }
+  .solid { background:var(--text); color:var(--bg); font-weight:600; border-radius:999px; padding:10px 20px; }
+  .solid:hover:not(:disabled) { background:#fff; }
+  .solid:disabled { background:var(--raised); color:var(--dim); cursor:default; }
+  form .solid { position:absolute; right:6px; top:6px; height:40px; padding:0 20px; }
+  #message { color:var(--dim); margin:20px 0 0; }
+  #message:empty { display:none; }
+  .bad { color:var(--bad) !important; }
+  .ok { color:var(--ok) !important; }
+
+  #grid { list-style:none; margin:28px 0 0; padding:0; display:grid; gap:28px 20px; grid-template-columns:repeat(auto-fill, minmax(158px, 1fr)); }
+  .book { display:block; width:100%; padding:0; text-align:start; border-radius:var(--radius); }
+  .art { position:relative; aspect-ratio:2/3; border-radius:var(--radius); overflow:hidden; background:var(--card); display:grid; place-items:center; }
+  .art::after { content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px var(--line); pointer-events:none; }
+  .art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:transform .25s ease; }
+  .book:hover img { transform:scale(1.04); }
+  .blank { padding:14px; text-align:center; color:var(--dim); font-weight:600; overflow-wrap:anywhere; }
+  .badges { position:absolute; inset-inline:8px; top:8px; display:flex; flex-wrap:wrap; gap:6px; z-index:1; }
+  .badge { font-size:12px; font-weight:600; line-height:1; white-space:nowrap; padding:6px 9px; border-radius:999px; background:rgb(20 20 23 / .88); }
+  .badge.downloaded { color:var(--ok); }
+  .badge.wanted, .badge.grabbed { color:var(--wait); }
+  .name { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:10px; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+  .by { display:block; color:var(--dim); font-size:13px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar { position:absolute; inset:auto 0 0; height:6px; background:rgb(0 0 0 / .6); z-index:1; }
+  .bar i { display:block; height:100%; background:var(--text); }
+
+  footer { display:flex; align-items:center; justify-content:center; gap:16px; margin-top:36px; color:var(--dim); }
+  .soft { background:var(--raised); border-radius:999px; padding:9px 18px; }
+  .soft:disabled { opacity:.45; cursor:default; }
+
+  dialog { width:min(760px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; padding:0; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:calc(var(--radius) * 1.5); }
+  dialog::backdrop { background:rgb(0 0 0 / .7); }
+  .sheet { display:grid; grid-template-columns:220px 1fr; gap:28px; padding:28px; }
+  .sheet > * { min-width:0; }
+  .sheet .art { align-self:start; }
+  h2 { font-size:24px; line-height:1.25; letter-spacing:-.01em; margin:0; padding-inline-end:40px; overflow-wrap:anywhere; }
+  .facts { color:var(--dim); margin:6px 0 0; }
+  .about { margin:16px 0 0; max-width:62ch; }
+  .choices { display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+  .note { margin:12px 0 0; min-height:1.5em; color:var(--dim); font-size:14px; }
+  .close { position:absolute; inset-inline-end:16px; top:16px; width:36px; height:36px; border-radius:50%; background:var(--raised); font-size:20px; line-height:1; }
+  @media (max-width:600px) {
+    #grid { grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:22px 14px; }
+    .sheet { grid-template-columns:1fr; gap:18px; padding:20px; }
+    .sheet .art { width:128px; }
+    .choices .solid { flex:1; }
+  }
+  @media (prefers-reduced-motion:reduce) { .art img { transition:none; } .book:hover img { transform:none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Books</h1><a href="/">Back to Silo</a></div>
+  <nav class="tabs" aria-label="Views">
+    <button type="button" data-view="add" aria-current="page">Discover</button>
+    <button type="button" data-view="wanted">Wanted</button>
+    <button type="button" data-view="queue">Downloading</button>
+    <button type="button" data-view="downloaded">Downloaded</button>
+  </nav>
+</header>
+<main>
+  <form id="form">
+    <input id="term" type="search" placeholder="Search for a title or author" aria-label="Search for a title or author" maxlength="200" autocomplete="off">
+    <button class="solid">Search</button>
+  </form>
+  <p id="message" role="status"></p>
+  <ul id="grid"></ul>
+  <footer id="pager" hidden>
+    <button type="button" class="soft" id="prev">Previous</button>
+    <span id="count"></span>
+    <button type="button" class="soft" id="next">Next</button>
+  </footer>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<script>
+  // The page is served at .../plugins/<id>/books, so relative URLs stay inside the plugin.
+  const $ = (s) => document.querySelector(s);
+  const FORMATS = ["audiobook", "ebook"];
+  const NAMES = { audiobook: "Audiobook", ebook: "Ebook" };
+  const label = (format, state) => state === "downloaded" ? `Have ${NAMES[format].toLowerCase()}` : `${NAMES[format]} ${state}`;
+  let view = "add", page = 1, shown = null, setup = null, timer;
+
+  // Calls the plugin: a GET, or a POST when there is something to send.
+  async function call(path, send) {
+    const init = { credentials: "same-origin" };
+    if (send) Object.assign(init, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(send) });
+    const answer = await fetch(path, init).catch(() => { throw new Error("Silo did not answer. Check your connection."); });
+    if (answer.status === 401) throw new Error("You have been signed out. Go back to Silo and open Books again.");
+    let result = {};
+    try {
+      result = JSON.parse(await answer.text());
+    } catch {
+      throw new Error(`Silo sent an answer this page can't read (${answer.status}).`);
+    }
+    if (answer.ok) return result;
+    throw new Error(result.error?.message ?? `Something went wrong (${answer.status}).`);
+  }
+
+  const make = (tag, textContent = "", className = "") => Object.assign(document.createElement(tag), { textContent, className });
+  const button = (text, className, onclick) => Object.assign(make("button", text, className), { type: "button", onclick });
+
+  function say(text, bad) {
+    $("#message").textContent = text || "";
+    $("#message").className = bad ? "bad" : "";
+  }
+  // Overviews can hold HTML. Read it as text only.
+  const plain = (html) => new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, " "), "text/html").body.textContent.trim();
+
+  function art(book) {
+    const box = make("span", "", "art");
+    box.append(make("span", book.title, "blank"));
+    if (book.cover) {
+      const img = make("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => img.remove();
+      img.src = book.cover;
+      box.append(img);
+    }
+    return box;
+  }
+
+  function badges(book) {
+    const box = make("span", "", "badges");
+    if (book.formats) {
+      for (const f of FORMATS) if (book.formats[f]) box.append(make("span", label(f, book.formats[f]), `badge ${book.formats[f]}`));
+    } else if (book.format) {
+      box.append(make("span", NAMES[book.format], `badge ${book.state}`));
+    }
+    return box;
+  }
+
+  function card(book, open) {
+    const li = make("li");
+    const node = open ? button("", "book", () => open(book, node)) : make("div", "", "book");
+    const cover = art(book);
+    cover.append(badges(book));
+    node.append(cover, make("span", book.title, "name"), make("span", book.author, "by"));
+    node.redraw = () => cover.querySelector(".badges").replaceWith(badges(book));
+    li.append(node);
+    return li;
+  }
+
+  function sheet(book, facts, text, fill) {
+    const body = make("div");
+    const title = make("h2", book.title);
+    title.id = "dialog-title";
+    const choices = make("div", "", "choices");
+    const note = make("p", "", "note");
+    note.setAttribute("role", "status");
+    body.append(title, make("p", facts.filter(Boolean).join(" · "), "facts"));
+    if (text) body.append(make("p", text, "about"));
+    fill(choices, (message, tone) => { note.textContent = message; note.className = `note ${tone || ""}`; });
+    body.append(choices, note);
+    const wrap = make("div", "", "sheet");
+    wrap.append(art(book), body);
+    const close = button("×", "close", () => $("#dialog").close());
+    close.setAttribute("aria-label", "Close");
+    $("#dialog").replaceChildren(wrap, close);
+    $("#dialog").showModal();
+  }
+  // A click on the backdrop lands on the dialog itself.
+  $("#dialog").onclick = (event) => { if (event.target === $("#dialog")) $("#dialog").close(); };
+
+  function openFound(book, node) {
+    sheet(book, [book.author, book.year, book.series], book.overview && plain(book.overview), (choices, note) => {
+      for (const format of FORMATS) {
+        const state = book.formats[format];
+        const problem = setup?.[format].problem;
+        const add = button(state ? label(format, state) : `Add ${NAMES[format].toLowerCase()}`, "solid", async () => {
+          add.disabled = true;
+          note("Adding…");
+          try {
+            const done = await call("api/add", { id: book.id, format });
+            book.formats[format] = "wanted";
+            node.redraw();
+            add.textContent = `${NAMES[format]} wanted`;
+            note(done.pending ? "Added. Chaptarr is still fetching its details." : "Added. Chaptarr is looking for it.", "ok");
+          } catch (e) {
+            add.disabled = false;
+            note(e.message, "bad");
+          }
+        });
+        add.disabled = Boolean(state || problem);
+        choices.append(add);
+        if (problem && !state) note(problem, "bad");
+      }
+    });
+  }
+
+  const STATES = { wanted: "Chaptarr hasn't found a copy yet.", grabbed: "Sent to the download client.", downloaded: "Downloaded." };
+
+  function openListed(book) {
+    sheet(book, [book.author, book.year, NAMES[book.format], book.narrator && `Read by ${book.narrator}`], STATES[book.state], (choices, note) => {
+      if (book.state !== "wanted") return;
+      const find = button("Search now", "solid", async () => {
+        find.disabled = true;
+        note("Starting…");
+        try {
+          await call(`api/find/${book.id}`, {});
+          note("Search started.", "ok");
+        } catch (e) {
+          find.disabled = false;
+          note(e.message, "bad");
+        }
+      });
+      choices.append(find);
+    });
+  }
+
+  const words = (state) => {
+    const text = (state || "unknown").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    return text[0].toUpperCase() + text.slice(1);
+  };
+
+  function downloading(entry) {
+    const li = card({ ...entry, state: "" });
+    const bar = make("span", "", "bar");
+    const fill = make("i");
+    fill.style.width = `${entry.percent}%`;
+    bar.append(fill);
+    li.querySelector(".art").append(bar);
+    li.firstChild.append(make("span", `${words(entry.state)}, ${entry.percent}%`, "by"));
+    if (entry.problem) {
+      const problem = make("span", entry.problem, "by bad");
+      problem.style.whiteSpace = "normal";
+      li.firstChild.append(problem);
+    }
+    return li;
+  }
+
+  const problems = () => FORMATS.map((f) => setup?.[f].problem).filter(Boolean).join(" ");
+
+  function showPager(pages) {
+    $("#pager").hidden = pages < 2;
+    $("#count").textContent = `Page ${page} of ${pages}`;
+    for (const [id, step] of [["#prev", -1], ["#next", 1]]) {
+      const target = page + step;
+      $(id).disabled = target < 1 || target > pages;
+      $(id).onclick = () => { page = target; load(); };
+    }
+  }
+
+  async function load(quiet) {
+    clearTimeout(timer);
+    // Answers for a view the visitor has left are dropped.
+    const visit = shown = {};
+    const current = () => shown === visit;
+    $("#form").hidden = view !== "add";
+    if (!quiet) {
+      $("#grid").replaceChildren();
+      $("#pager").hidden = true;
+      say("Loading…");
+    }
+    try {
+      if (view === "add") {
+        if (!setup) {
+          setup = await call("api/setup");
+          if (!current()) return;
+        }
+        const term = $("#term").value.trim();
+        if (term.length < 2) return say(problems() || "Find a book, then choose audiobook or ebook.");
+        say("Searching…");
+        const data = await call(`api/search?${new URLSearchParams({ term })}`);
+        if (!current()) return;
+        $("#grid").replaceChildren(...data.items.map((b) => card(b, openFound)));
+        say(data.items.length ? problems() : "No books found.");
+      } else if (view === "queue") {
+        const data = await call("api/queue");
+        if (!current()) return;
+        $("#grid").replaceChildren(...data.items.map(downloading));
+        say(!data.total ? "Nothing is downloading." : data.total > data.items.length ? `Showing ${data.items.length} of ${data.total}.` : "");
+        timer = setTimeout(() => load(true), 5000);
+      } else {
+        const data = await call(`api/books?${new URLSearchParams({ view, page })}`);
+        if (!current()) return;
+        $("#grid").replaceChildren(...data.items.map((b) => card(b, openListed)));
+        say(data.total ? "" : view === "wanted" ? "Nothing is wanted." : "Nothing downloaded yet.");
+        showPager(Math.ceil(data.total / data.per_page));
+      }
+    } catch (e) {
+      if (!current()) return;
+      say(e.message, true);
+      if (view === "queue") timer = setTimeout(() => load(true), 15000);
+    }
+  }
+
+  document.querySelectorAll("[data-view]").forEach((b) => b.onclick = () => {
+    view = b.dataset.view;
+    page = 1;
+    document.querySelectorAll("[data-view]").forEach((o) => o === b ? o.setAttribute("aria-current", "page") : o.removeAttribute("aria-current"));
+    load();
+  });
+  $("#form").onsubmit = (event) => { event.preventDefault(); load(); };
+  load();
+</script>
+</body>
+</html>
