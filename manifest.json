@@ -1,6 +1,6 @@
 {
   "plugin_id": "local.chaptarr",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "metadata": { "configuration_check": true },
@@ -22,10 +22,10 @@
       "type": "scan_source.v1",
       "id": "imports",
       "display_name": "Chaptarr",
-      "description": "Scans folders when Chaptarr imports or renames books.",
+      "description": "Scans folders when Chaptarr imports, renames or deletes books.",
       "metadata": {
         "scan_source": {
-          "summary": "Scan books into Silo when Chaptarr imports or renames them. Uses the server from the plugin settings.",
+          "summary": "Scan books into Silo when Chaptarr imports, renames or deletes them. Uses the server from the plugin settings.",
           "delivery_modes": ["poll"],
           "connection": "none"
         }
@@ -40,13 +40,18 @@
     { "id": "queue", "method": "GET", "path": "/api/queue", "access": "authenticated" },
     { "id": "cover", "method": "GET", "path": "/api/cover/*", "access": "authenticated" },
     { "id": "add", "method": "POST", "path": "/api/add", "access": "authenticated" },
-    { "id": "find", "method": "POST", "path": "/api/find/*", "access": "authenticated" }
+    { "id": "find", "method": "POST", "path": "/api/find/*", "access": "authenticated" },
+    { "id": "cancel", "method": "POST", "path": "/api/cancel/*", "access": "authenticated" },
+    { "id": "seen", "method": "POST", "path": "/api/seen", "access": "authenticated" },
+    { "id": "mine", "method": "GET", "path": "/api/mine", "access": "authenticated" },
+    { "id": "job", "method": "GET", "path": "/api/job", "access": "authenticated" },
+    { "id": "ping", "method": "GET", "path": "/api/ping", "access": "authenticated" }
   ],
   "global_config_schema": [
     {
       "key": "chaptarr",
       "title": "Chaptarr server",
-      "json_schema": "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"},\"api_key\":{\"type\":\"string\"},\"library\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"},\"api_key\":{\"type\":\"string\"},\"library\":{\"type\":\"string\"},\"monthly_limit\":{\"type\":\"integer\",\"minimum\":0}},\"additionalProperties\":false}",
       "admin_form": {
         "destination_fields": ["url"],
         "fields": [
@@ -72,6 +77,13 @@
             "description": "The name of a Silo library. Users who can see it can use the Books page and add books. Admins always can. Empty means Audiobooks.",
             "control": "ADMIN_FORM_CONTROL_TEXT",
             "placeholder": "Audiobooks"
+          },
+          {
+            "key": "monthly_limit",
+            "label": "Books per account and month",
+            "description": "How many books each account can add in a calendar month. Admins have no limit. Empty means 10, and 0 means no limit.",
+            "control": "ADMIN_FORM_CONTROL_NUMBER",
+            "placeholder": "10"
           }
         ]
       }

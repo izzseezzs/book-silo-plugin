@@ -5,11 +5,13 @@ package books
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/izzseezzs/book-silo-plugin/internal/chaptarr"
 )
@@ -22,11 +24,22 @@ type Server struct {
 	client    *chaptarr.Client
 	clientErr error
 	found     *results
-	gate      *gate
+	perMonth  int
+	// searchOK is until when the book search is known to work.
+	searchOK time.Time
+
+	gate     *gate
+	ledger   *ledger
+	jobs     *jobs
+	searches *limiter
+	// actions counts what makes Chaptarr search the indexers.
+	actions *limiter
+	lookups chan struct{}
 }
 
 func New() *Server {
-	return &Server{clientErr: chaptarr.ErrNotConfigured, found: newResults(), gate: newGate()}
+	return &Server{clientErr: chaptarr.ErrNotConfigured, found: newResults(), perMonth: defaultMonthly, gate: newGate(),
+		ledger: newLedger(), jobs: newJobs(), searches: newLimiter(5), actions: newLimiter(10), lookups: make(chan struct{}, 4)}
 }
 
 func (s *Server) Pages() pluginv1.HttpRoutesServer           { return &pages{s: s} }
@@ -40,6 +53,25 @@ func libraryOf(entries []*pluginv1.ConfigEntry) string {
 		}
 	}
 	return ""
+}
+
+// monthlyOf returns how many books an account may add in a month. 0 is no
+// limit.
+func monthlyOf(entries []*pluginv1.ConfigEntry) int {
+	for _, e := range entries {
+		if e.GetKey() != configKey {
+			continue
+		}
+		switch v := e.GetValue().GetFields()["monthly_limit"].GetKind().(type) {
+		case *structpb.Value_NumberValue:
+			return int(min(max(v.NumberValue, 0), 10000))
+		case *structpb.Value_StringValue:
+			if n, err := strconv.Atoi(strings.TrimSpace(v.StringValue)); err == nil {
+				return min(max(n, 0), 10000)
+			}
+		}
+	}
+	return defaultMonthly
 }
 
 func settings(entries []*pluginv1.ConfigEntry) (address, key string) {
@@ -60,6 +92,7 @@ func (s *Server) Configure(entries []*pluginv1.ConfigEntry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.client, s.clientErr = client, err
+	s.perMonth, s.searchOK = monthlyOf(entries), time.Time{}
 	s.found = newResults()
 }
 
@@ -67,6 +100,12 @@ func (s *Server) current() (*chaptarr.Client, *results, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.client, s.found, s.clientErr
+}
+
+func (s *Server) monthly() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.perMonth
 }
 
 type checks struct {

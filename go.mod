@@ -1,6 +1,6 @@
 module github.com/izzseezzs/book-silo-plugin
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/Silo-Server/silo-plugin-sdk v0.44.0

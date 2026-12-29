@@ -2,6 +2,7 @@
 
 A page in Silo to find and add audiobooks and ebooks with Chaptarr, and
 an Autoscan source that scans books into Silo when Chaptarr imports them.
+The page is in English, or in Swedish when the browser prefers it.
 
 Unofficial: not affiliated with Silo or Chaptarr.
 
@@ -34,6 +35,26 @@ a "no access" page and every request is refused. The check follows the account
 and its access group, not a profile's own library limits. A change in Silo
 takes up to 30 seconds. If Silo cannot answer, access is refused.
 
+## Limits
+
+- Each account can add 10 books in a calendar month (UTC). Change this in the
+  plugin settings; 0 means no limit. Cancelled and failed requests don't count.
+- Each account can do 5 searches in a minute, and 10 adds or "Search now".
+- Admins have no limits.
+
+## Who added what
+
+**My books** shows what an account added, and marks books that have arrived.
+For admins it is called **Requests** and shows everyone's, with account names.
+The plugin keeps this in its own encrypted storage in Silo and shows the last
+12 months. Books added before version 0.5.0, or in Chaptarr itself, have no
+name.
+
+A user can cancel their own request, and an admin any request, until the book
+is downloaded. Chaptarr then stops looking for the book and stops its download,
+unless that download also holds other books. The book stays in Chaptarr,
+unmonitored.
+
 ## How it works
 
 - New books go to Chaptarr's default root folder for the format, with that
@@ -42,13 +63,14 @@ takes up to 30 seconds. If Silo cannot answer, access is refused.
   already in Chaptarr keep their settings.
 - Adding a book starts a search for it right away.
 - The first Autoscan poll starts from now. Later polls report the folder of
-  each imported, converted or renamed book.
+  each imported, converted, renamed or deleted book.
+- Covers in search results load from the book site, which sees the visitor's IP
+  address. Covers of books in Chaptarr load through Silo.
 
 ## Development
 
 `./build.sh [version]` tests and builds in the Go image. `tools/devserver`
-serves the page without Silo. It treats every visitor as an admin, so keep it
-on 127.0.0.1.
+serves the page without Silo. It lets every visitor in, so keep it on 127.0.0.1.
 
 To release, set the version in `manifest.json`, `main.go` and `build.sh`, then
 push a tag such as `v1.2.3`. GitHub builds and publishes it, and

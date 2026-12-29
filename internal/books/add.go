@@ -31,7 +31,7 @@ func (t target) problemFor(format string, admin bool) string {
 	if admin || t.Problem == "" {
 		return t.Problem
 	}
-	return fmt.Sprintf("Adding %ss is not set up yet. Ask an admin.", format)
+	return "Adding " + format + "s is not set up yet. Ask an admin."
 }
 
 func targetFor(format string, folders []chaptarr.RootFolder) target {
@@ -107,11 +107,11 @@ func addPayload(raw json.RawMessage, format string, t target) (map[string]any, e
 	return book, nil
 }
 
-// results remembers recent lookup results, so adding a book sends Chaptarr the
-// result the admin saw without the browser handling it.
+// results remembers each account's recent lookup results, so adding a book
+// sends Chaptarr the result the visitor saw without the browser handling it.
 type results struct {
 	mu    sync.Mutex
-	items map[string]result
+	items map[int]map[string]result
 }
 
 type result struct {
@@ -121,35 +121,47 @@ type result struct {
 
 const (
 	resultLife = time.Hour
-	maxResults = 1000
+	// For one account.
+	maxResults = 200
 )
 
-func newResults() *results { return &results{items: map[string]result{}} }
+func newResults() *results { return &results{items: map[int]map[string]result{}} }
 
-func (r *results) put(id string, raw json.RawMessage) {
+func (r *results) put(user int, id string, raw json.RawMessage) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := time.Now()
-	if len(r.items) >= maxResults {
-		oldest := ""
-		for k, v := range r.items {
+	for u, own := range r.items {
+		for k, v := range own {
 			if now.Sub(v.at) > resultLife {
-				delete(r.items, k)
-			} else if oldest == "" || v.at.Before(r.items[oldest].at) {
+				delete(own, k)
+			}
+		}
+		if len(own) == 0 {
+			delete(r.items, u)
+		}
+	}
+	own := r.items[user]
+	if own == nil {
+		own = map[string]result{}
+		r.items[user] = own
+	}
+	if _, again := own[id]; !again && len(own) >= maxResults {
+		oldest := ""
+		for k, v := range own {
+			if oldest == "" || v.at.Before(own[oldest].at) {
 				oldest = k
 			}
 		}
-		if len(r.items) >= maxResults {
-			delete(r.items, oldest)
-		}
+		delete(own, oldest)
 	}
-	r.items[id] = result{raw: raw, at: now}
+	own[id] = result{raw: raw, at: now}
 }
 
-func (r *results) get(id string) (json.RawMessage, bool) {
+func (r *results) get(user int, id string) (json.RawMessage, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	v, ok := r.items[id]
+	v, ok := r.items[user][id]
 	if !ok || time.Since(v.at) > resultLife {
 		return nil, false
 	}

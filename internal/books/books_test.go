@@ -7,7 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,6 +28,16 @@ type fake struct {
 	routes map[string]string
 	added  map[string]any
 	format string
+	// adding answers POST /api/v1/book when set.
+	adding http.HandlerFunc
+	mu     sync.Mutex
+	calls  []string
+}
+
+func (f *fake) called(call string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Contains(f.calls, call)
 }
 
 func newFake(t *testing.T) *fake {
@@ -35,15 +48,24 @@ func newFake(t *testing.T) *fake {
 			{"path":"/data/ebooks","accessible":true,"isEffectiveDefaultEbook":true}]`,
 		"/api/v1/book/lookup": `[{"title":"Dune","foreignBookId":"gr:1","keep":"me","author":{"authorName":"Frank Herbert"},
 			"remoteCover":"https://images.example/x.jpg","images":[{"url":"/MediaCoverProxy/ab12/x.jpg","coverType":"cover"}],"editions":[{"title":"Dune"}],
-			"localEbookBooks":[{"id":4,"monitored":true,"hasFiles":true}]},{"title":"No ID"}]`,
+			"localEbookBooks":[{"id":4,"monitored":true,"hasFiles":true}]},{"title":"Emma","foreignBookId":"gr:2","author":{"authorName":"Jane Austen"}},{"title":"No ID"}]`,
 	}}
 	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Api-Key") != testKey {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
+		body, _ := io.ReadAll(r.Body)
+		if r.Method != http.MethodGet {
+			f.mu.Lock()
+			f.calls = append(f.calls, r.Method+" "+r.URL.Path+" "+string(body))
+			f.mu.Unlock()
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/book" {
-			body, _ := io.ReadAll(r.Body)
+			if f.adding != nil {
+				f.adding(w, r)
+				return
+			}
 			_ = json.Unmarshal(body, &f.added)
 			f.format = r.URL.Query().Get("mediaType")
 			w.WriteHeader(http.StatusCreated)
@@ -70,16 +92,21 @@ func entries(t *testing.T, address, key string) []*pluginv1.ConfigEntry {
 }
 
 func server(t *testing.T, f *fake) *Server {
-	s := New()
+	s := NewForDevelopment()
 	s.Configure(entries(t, f.URL, testKey))
 	return s
 }
 
 func call(t *testing.T, s *Server, role, method, path, body string, q map[string]any) (int, string) {
 	t.Helper()
+	return callAs(t, s, 1, role, method, path, body, q)
+}
+
+func callAs(t *testing.T, s *Server, user int, role, method, path, body string, q map[string]any) (int, string) {
+	t.Helper()
 	fields, _ := structpb.NewStruct(q)
 	res, err := s.Pages().Handle(context.Background(), &pluginv1.HandleHTTPRequest{Method: method, Path: path, Body: []byte(body), Query: fields,
-		Headers: map[string]string{"X-Silo-User-Id": "1", "X-Silo-User-Role": role, "Content-Type": "application/json"}})
+		Headers: map[string]string{"X-Silo-User-Id": strconv.Itoa(user), "X-Silo-User-Name": "user" + strconv.Itoa(user), "X-Silo-User-Role": role, "Content-Type": "application/json"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +115,8 @@ func call(t *testing.T, s *Server, role, method, path, body string, q map[string
 
 func TestAccess(t *testing.T) {
 	routes := [][2]string{{"GET", "/books"}, {"GET", "/api/setup"}, {"GET", "/api/search"}, {"GET", "/api/books"}, {"GET", "/api/queue"},
-		{"GET", "/api/cover/7/cover.jpg"}, {"POST", "/api/add"}, {"POST", "/api/find/7"}}
+		{"GET", "/api/cover/7/cover.jpg"}, {"POST", "/api/add"}, {"POST", "/api/find/7"},
+		{"POST", "/api/cancel/2026-12-0123456789abcdef"}, {"POST", "/api/seen"}, {"GET", "/api/mine"}, {"GET", "/api/job"}, {"GET", "/api/ping"}}
 	libs := func(names ...string) func(context.Context, int) ([]*pluginv1.Library, error) {
 		return func(_ context.Context, id int) ([]*pluginv1.Library, error) {
 			if id != 1 {
@@ -118,7 +146,7 @@ func TestAccess(t *testing.T) {
 		s.gate.list = c.list
 		for _, r := range routes {
 			code, body := call(t, s, c.role, r[0], r[1], "", nil)
-			refused := strings.Contains(body, "access")
+			refused := code == 403 || code == 503
 			if refused != (c.want != 0) || (c.want != 0 && code != c.want) {
 				t.Errorf("%s: %s %s: %d %.80s", name, r[0], r[1], code, body)
 			}
@@ -171,7 +199,7 @@ func TestUsersSeeNoServerDetails(t *testing.T) {
 	if code, _ := call(t, s, "user", "GET", "/api/search", "", map[string]any{"term": "dune"}); code != 200 {
 		t.Errorf("search: %d", code)
 	}
-	if code, body := call(t, s, "user", "POST", "/api/add", `{"id":"gr:1","format":"ebook"}`, nil); code != 409 || strings.Contains(body, "/data") {
+	if code, body := call(t, s, "user", "POST", "/api/add", `{"id":"gr:2","format":"ebook"}`, nil); code != 409 || strings.Contains(body, "/data") {
 		t.Errorf("ebook: %d %s", code, body)
 	}
 	if code, body := call(t, s, "user", "POST", "/api/add", `{"id":"gr:1","format":"audiobook"}`, nil); code != 200 {
@@ -191,7 +219,7 @@ func TestSearchThenAdd(t *testing.T) {
 	}
 	code, body := call(t, s, "admin", "GET", "/api/search", "", map[string]any{"term": "dune"})
 	var got struct{ Items []row }
-	if err := json.Unmarshal([]byte(body), &got); err != nil || code != 200 || len(got.Items) != 1 {
+	if err := json.Unmarshal([]byte(body), &got); err != nil || code != 200 || len(got.Items) != 2 {
 		t.Fatalf("search: %d %s", code, body)
 	}
 	if r := got.Items[0]; r.Cover != "https://images.example/x.jpg" || r.Formats["ebook"] != "downloaded" || r.Formats["audiobook"] != "" {
@@ -214,7 +242,7 @@ func TestSearchThenAdd(t *testing.T) {
 	}
 	// The ebook folder has no profiles, so nothing may be sent.
 	f.added = nil
-	if code, body := call(t, s, "admin", "POST", "/api/add", `{"id":"gr:1","format":"ebook"}`, nil); code != 409 || !strings.Contains(body, "profiles") || f.added != nil {
+	if code, body := call(t, s, "admin", "POST", "/api/add", `{"id":"gr:2","format":"ebook"}`, nil); code != 409 || !strings.Contains(body, "profiles") || f.added != nil {
 		t.Errorf("ebook: %d %s", code, body)
 	}
 }
@@ -295,16 +323,19 @@ func TestChanges(t *testing.T) {
 		event(5, "bookFileImported", "/data/audio/A/Seen/01.mp3", "", ""),
 		event(4, "grabbed", "", "", ""),
 	}
+	gone := event(10, "bookFileDeleted", "", "", "")
+	gone.SourceTitle = "/data/audio/A/Gone/1.mp3"
+	events = append([]chaptarr.Event{gone}, events...)
 	changes, next := changesFrom(events, marker{date: at.Add(5 * time.Second), id: 5}, []chaptarr.RootFolder{{Path: "/data/audio/"}})
 	got := []string{}
 	for _, c := range changes {
 		got = append(got, strings.TrimPrefix(c.GetScope().String(), "SCAN_SOURCE_CHANGE_SCOPE_")+" "+c.GetSourcePath())
 	}
-	want := "SUBTREE /data/audio/A/New,FILE /data/audio/A/Old/1.m4b,FILE /data/audio/loose.m4b,SUBTREE /data/audio/A/Book"
+	want := "SUBTREE /data/audio/A/Gone,SUBTREE /data/audio/A/New,FILE /data/audio/A/Old/1.m4b,FILE /data/audio/loose.m4b,SUBTREE /data/audio/A/Book"
 	if strings.Join(got, ",") != want {
 		t.Errorf("got  %s\nwant %s", strings.Join(got, ","), want)
 	}
-	if next.id != 9 {
+	if next.id != 10 {
 		t.Errorf("next: %v", next)
 	}
 	if again, same := changesFrom(events, next, nil); len(again) != 0 || same != next {

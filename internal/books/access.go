@@ -20,6 +20,9 @@ const (
 	defaultLibrary = "Audiobooks"
 	// How long an answer from Silo is reused. A page of covers is 50 requests.
 	accessFor = 30 * time.Second
+
+	noAccess   = "You don't have access to Books."
+	notChecked = "Could not check your access. Try again in a moment."
 )
 
 // librariesOf asks Silo which libraries an account may see, with its access
@@ -87,8 +90,8 @@ func (g *gate) allows(ctx context.Context, userID int) (bool, error) {
 }
 
 // refusal returns nil when the visitor may use the plugin.
-func (g *gate) refusal(ctx context.Context, viewer httproute.Viewer, known, page bool) *pluginv1.HandleHTTPResponse {
-	status, message := http.StatusForbidden, "You don't have access to Books."
+func (g *gate) refusal(ctx context.Context, viewer httproute.Viewer, known, page, swedish bool) *pluginv1.HandleHTTPResponse {
+	status, message := http.StatusForbidden, noAccess
 	if known {
 		if viewer.Admin {
 			return nil
@@ -98,16 +101,21 @@ func (g *gate) refusal(ctx context.Context, viewer httproute.Viewer, known, page
 			return nil
 		}
 		if err != nil {
-			status, message = http.StatusServiceUnavailable, "Could not check your access. Try again in a moment."
+			status, message = http.StatusServiceUnavailable, notChecked
 		}
 	}
 	if !page {
 		return fail(status, message)
 	}
-	return reply(status, "text/html; charset=utf-8", []byte(`<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Books</title><style>
+	lang, title, back := "en", "Books", "Back to Silo"
+	if swedish {
+		lang, title, back, message = "sv", "Böcker", "Tillbaka till Silo", map[string]string{
+			noAccess: "Du har inte tillgång till Böcker.", notChecked: "Din åtkomst kunde inte kontrolleras. Försök igen om en stund."}[message]
+	}
+	return reply(status, "text/html; charset=utf-8", []byte(`<!doctype html><html lang="`+lang+`"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>`+title+`</title><style>
 body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px;box-sizing:border-box;
 background:#141417;color:#e8e8ec;font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;text-align:center}
 h1{font-size:22px;margin:0}a{background:#e8e8ec;color:#141417;padding:10px 20px;border-radius:99px;text-decoration:none;font-weight:600}
-</style></head><body><h1>`+html.EscapeString(message)+`</h1><a href="/">Back to Silo</a></body></html>`))
+</style></head><body><h1>`+html.EscapeString(message)+`</h1><a href="/">`+back+`</a></body></html>`))
 }

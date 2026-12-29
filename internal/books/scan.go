@@ -112,6 +112,11 @@ func changesFrom(events []chaptarr.Event, since marker, folders []chaptarr.RootF
 		switch e.Type {
 		case "bookFileImported", "bookFileConverted":
 			folder(e.Data.ImportedPath)
+		case "bookFileDeleted":
+			// Silo then marks what is gone from that folder as missing.
+			if strings.HasPrefix(clean(e.SourceTitle), "/") {
+				folder(e.SourceTitle)
+			}
 		case "bookFileRenamed":
 			folder(e.Data.Path)
 			// The old file, so Silo marks it as gone.

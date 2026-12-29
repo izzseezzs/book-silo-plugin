@@ -17,7 +17,7 @@ import (
 var manifestJSON []byte
 
 // version is set by build.sh.
-var version = "0.4.2"
+var version = "0.5.0"
 
 func main() {
 	s := books.New()

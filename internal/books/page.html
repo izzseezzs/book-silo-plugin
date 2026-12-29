@@ -22,15 +22,20 @@
   h1 { font-size:30px; font-weight:700; letter-spacing:-.02em; margin:0; }
   .top a { color:var(--dim); text-decoration:none; }
   .top a:hover { color:var(--text); }
-  .tabs { display:flex; gap:24px; margin-top:18px; border-bottom:1px solid var(--line); overflow-x:auto; }
-  .tabs button { padding:10px 0 12px; color:var(--dim); white-space:nowrap; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs { display:flex; gap:24px; margin-top:18px; box-shadow:inset 0 -1px var(--line); overflow:auto hidden; }
+  .tabs button { padding:10px 0 12px; color:var(--dim); white-space:nowrap; border-bottom:2px solid transparent; }
   .tabs button:focus-visible { outline-offset:-2px; }
   .tabs button:hover { color:var(--text); }
+  .tabs i { font-style:normal; font-size:12px; font-weight:700; background:var(--ok); color:var(--bg); border-radius:999px; padding:2px 7px; margin-inline-start:7px; }
   .tabs [aria-current] { color:var(--text); font-weight:600; border-color:var(--text); }
   main { padding-top:24px; padding-bottom:64px; }
   form { position:relative; max-width:640px; }
   form input { width:100%; height:52px; padding:0 112px 0 20px; background:var(--card); border:1px solid var(--line); border-radius:26px; }
   form input::placeholder { color:var(--dim); }
+  .filters { display:flex; flex-wrap:wrap; gap:10px; }
+  .filters select { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:9px 16px; }
+  .link { padding:0; color:inherit; text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--dim); font:inherit; }
+  .link:hover { color:var(--text); }
   .solid { background:var(--text); color:var(--bg); font-weight:600; border-radius:999px; padding:10px 20px; }
   .solid:hover:not(:disabled) { background:#fff; }
   .solid:disabled { background:var(--raised); color:var(--dim); cursor:default; }
@@ -50,7 +55,9 @@
   .badges { position:absolute; inset-inline:8px; top:8px; display:flex; flex-wrap:wrap; gap:6px; z-index:1; }
   .badge { font-size:12px; font-weight:600; line-height:1; white-space:nowrap; padding:6px 9px; border-radius:999px; background:rgb(20 20 23 / .88); }
   .badge.downloaded { color:var(--ok); }
-  .badge.wanted, .badge.grabbed { color:var(--wait); }
+  .badge.wanted, .badge.waiting { color:var(--wait); }
+  .badge.stopped, .badge.failed { color:var(--dim); }
+  .badge.new { background:var(--ok); color:var(--bg); }
   .name { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:10px; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
   .by { display:block; color:var(--dim); font-size:13px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .bar { position:absolute; inset:auto 0 0; height:6px; background:rgb(0 0 0 / .6); z-index:1; }
@@ -72,6 +79,8 @@
   .note { margin:12px 0 0; min-height:1.5em; color:var(--dim); font-size:14px; }
   .close { position:absolute; inset-inline-end:16px; top:16px; width:36px; height:36px; border-radius:50%; background:var(--raised); font-size:20px; line-height:1; }
   @media (max-width:600px) {
+    /* Phones zoom in on a field with smaller text. */
+    form input, .filters select { font-size:16px; }
     #grid { grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:22px 14px; }
     .sheet { grid-template-columns:1fr; gap:18px; padding:20px; }
     .sheet .art { width:128px; }
@@ -82,25 +91,38 @@
 </head>
 <body>
 <header>
-  <div class="top"><h1>Books</h1><a href="/">Back to Silo</a></div>
-  <nav class="tabs" aria-label="Views">
-    <button type="button" data-view="add" aria-current="page">Discover</button>
-    <button type="button" data-view="wanted">Wanted</button>
-    <button type="button" data-view="queue">Downloading</button>
-    <button type="button" data-view="downloaded">Downloaded</button>
+  <div class="top"><h1 data-t>Books</h1><a href="/" data-t>Back to Silo</a></div>
+  <nav class="tabs">
+    <button type="button" data-view="add" aria-current="page" data-t>Discover</button>
+    <button type="button" data-view="mine"><span id="mine" data-t>My books</span><i id="news" hidden></i></button>
+    <button type="button" data-view="wanted" data-t>Wanted</button>
+    <button type="button" data-view="queue" data-t>Downloading</button>
+    <button type="button" data-view="downloaded" data-t>Downloaded</button>
   </nav>
 </header>
 <main>
   <form id="form">
-    <input id="term" type="search" placeholder="Search for a title or author" aria-label="Search for a title or author" maxlength="200" autocomplete="off">
-    <button class="solid">Search</button>
+    <input id="term" type="search" maxlength="200" autocomplete="off">
+    <button class="solid" data-t>Search</button>
   </form>
+  <div class="filters" id="filters" hidden>
+    <select id="format">
+      <option value="" data-t>All formats</option>
+      <option value="audiobook" data-t>Audiobooks</option>
+      <option value="ebook" data-t>Ebooks</option>
+    </select>
+    <select id="sort">
+      <option value="added" data-t>Newest first</option>
+      <option value="title" data-t>Title</option>
+      <option value="author" data-t>Author</option>
+    </select>
+  </div>
   <p id="message" role="status"></p>
-  <ul id="grid"></ul>
+  <ul id="grid" tabindex="-1"></ul>
   <footer id="pager" hidden>
-    <button type="button" class="soft" id="prev">Previous</button>
+    <button type="button" class="soft" id="prev" data-t>Previous</button>
     <span id="count"></span>
-    <button type="button" class="soft" id="next">Next</button>
+    <button type="button" class="soft" id="next" data-t>Next</button>
   </footer>
 </main>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
@@ -108,25 +130,113 @@
   // The page is served at .../plugins/<id>/books, so relative URLs stay inside the plugin.
   const $ = (s) => document.querySelector(s);
   const FORMATS = ["audiobook", "ebook"];
+
+  // Swedish by the English text, here and in the plugin's answers. {n} and
+  // the other names in braces are filled in after translating.
+  const SWEDISH = {
+    "Books": "Böcker", "Back to Silo": "Tillbaka till Silo", "Discover": "Upptäck", "My books": "Mina böcker", "Requests": "Önskemål",
+    "Wanted": "Söks", "Downloading": "Laddas ner", "Downloaded": "Nedladdade", "Views": "Vyer", "Search": "Sök",
+    "Search for a title or author": "Sök efter titel eller författare", "Previous": "Föregående", "Next": "Nästa", "Page {n} of {of}": "Sida {n} av {of}",
+    "Format": "Format", "Sort by": "Sortera efter", "All formats": "Alla format", "Audiobooks": "Ljudböcker", "Ebooks": "E-böcker",
+    "Newest first": "Senast tillagda", "Title": "Titel", "Author": "Författare", "Close": "Stäng",
+    "Audiobook": "Ljudbok", "Ebook": "E-bok", "Audiobook wanted": "Ljudbok söks", "Ebook wanted": "E-bok söks",
+    "Have audiobook": "Ljudbok finns", "Have ebook": "E-bok finns", "Add audiobook": "Lägg till ljudbok", "Add ebook": "Lägg till e-bok",
+    "New": "Ny", "Has arrived": "Nedladdad", "Downloading, {n}%": "Laddas ner, {n} %", "Waiting": "Väntar", "Stopped": "Stoppad", "Not added": "Inte tillagd", "Read by {name}": "Uppläst av {name}",
+    "Added by {name}": "Tillagd av {name}", "Added by you": "Tillagd av dig",
+    "Adding…": "Lägger till…", "Added. Chaptarr is looking for it.": "Tillagd. Chaptarr letar efter den.",
+    "Added. Chaptarr is still fetching its details.": "Tillagd. Chaptarr hämtar fortfarande uppgifter om boken.",
+    "Chaptarr hasn't found a copy yet.": "Chaptarr har inte hittat boken än.", "Downloading, {n}%.": "Laddas ner, {n} %.", "Downloaded.": "Nedladdad.",
+    "Chaptarr is still fetching this book's details.": "Chaptarr hämtar fortfarande uppgifter om boken.",
+    "Chaptarr no longer looks for this book.": "Chaptarr letar inte längre efter boken.",
+    "Chaptarr could not add this book. Try adding it again.": "Chaptarr kunde inte lägga till boken. Försök lägga till den igen.",
+    "Search now": "Sök nu", "Starting…": "Startar…", "Search started.": "Sökningen har startat.",
+    "Cancel request": "Avbryt önskemålet", "Cancelling…": "Avbryter…", "Cancelled.": "Avbruten.",
+    "Cancelled, but the download could not be stopped.": "Avbruten, men nedladdningen kunde inte stoppas.",
+    "Loading…": "Laddar…", "Searching…": "Söker…", "This is taking a while. Still working…": "Det här tar en stund. Arbetar fortfarande…",
+    "Find a book, then choose audiobook or ebook.": "Hitta en bok och välj sedan ljudbok eller e-bok.",
+    "No books found.": "Inga böcker hittades.", "{n} books found.": "{n} böcker hittades.", "1 book found.": "1 bok hittades.",
+    "The book search is not working right now, so this says nothing about your book. Try again in a few minutes.":
+      "Boksökningen fungerar inte just nu, så det här säger inget om din bok. Försök igen om några minuter.",
+    "Nothing is downloading.": "Inget laddas ner.", "Showing {n} of {of}.": "Visar {n} av {of}.",
+    "Nothing is wanted.": "Inga böcker söks.", "Nothing downloaded yet.": "Inget är nedladdat än.",
+    "Nothing here yet. Books you add show up here.": "Inget här än. Böcker som du lägger till visas här.",
+    "You have added {n} of {of} books this month.": "Du har lagt till {n} av {of} böcker den här månaden.",
+    "You have added {n} books this month, which is the limit. It starts over on the 1st.":
+      "Du har lagt till {n} böcker den här månaden, och mer går inte. Det börjar om den 1:a.",
+    "That was a bit fast. Try again in {n} seconds.": "Det gick lite fort. Försök igen om {n} sekunder.",
+    "Silo did not answer. Check your connection.": "Silo svarade inte. Kontrollera din anslutning.",
+    "You have been signed out. Go back to Silo and open Books again.": "Du har loggats ut. Gå tillbaka till Silo och öppna Böcker igen.",
+    "Silo sent an answer this page can't read ({n}).": "Silo skickade ett svar som sidan inte kan läsa ({n}).", "Something went wrong ({n}).": "Något gick fel ({n}).",
+    "This is taking too long. Look under My books in a few minutes.": "Det tar för lång tid. Titta under Mina böcker om några minuter.",
+    "You don't have access to Books.": "Du har inte tillgång till Böcker.",
+    "Could not check your access. Try again in a moment.": "Din åtkomst kunde inte kontrolleras. Försök igen om en stund.",
+    "Chaptarr is not available right now. Try again later.": "Chaptarr är inte tillgängligt just nu. Försök igen senare.",
+    "Chaptarr could not do that. Ask an admin.": "Chaptarr kunde inte göra det. Fråga en administratör.",
+    "Chaptarr took too long to answer. Try again.": "Chaptarr svarade inte i tid. Försök igen.",
+    "Chaptarr already has this book.": "Chaptarr har redan den här boken.", "Someone just added this book.": "Någon har precis lagt till den här boken.",
+    "This search is too old. Search again and then add the book.": "Sökningen är för gammal. Sök igen och lägg sedan till boken.",
+    "Silo could not read who added what. Try again in a moment.": "Silo kunde inte läsa vem som lagt till vad. Försök igen om en stund.",
+    "Chaptarr is still fetching this book's details. You can cancel when that is done.":
+      "Chaptarr hämtar fortfarande uppgifter om boken. Du kan avbryta när det är klart.",
+    "This book is already downloaded.": "Boken är redan nedladdad.", "Needs attention from an admin.": "En administratör behöver titta på den här.",
+    "Needs attention in Chaptarr.": "Behöver åtgärdas i Chaptarr.",
+    "Adding audiobooks is not set up yet. Ask an admin.": "Det går inte att lägga till ljudböcker än. Fråga en administratör.",
+    "Adding ebooks is not set up yet. Ask an admin.": "Det går inte att lägga till e-böcker än. Fråga en administratör.",
+    "Enter a title or an author.": "Skriv en titel eller en författare.", "Not found.": "Hittades inte.",
+    "Queued": "I kö", "Paused": "Pausad", "Completed": "Klar", "Import pending": "Väntar på import", "Import blocked": "Importen stoppad",
+    "Importing": "Importeras", "Imported": "Importerad", "Failed": "Misslyckades", "Warning": "Varning", "Unknown": "Okänt",
+  };
+  const language = (navigator.languages ?? [navigator.language]).map((l) => l.slice(0, 2).toLowerCase()).find((l) => l === "sv" || l === "en");
+  const t = (text, values = {}) => ((language === "sv" && SWEDISH[text]) || text).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+  document.documentElement.lang = language ?? "en";
+  document.title = t("Books");
+  document.querySelectorAll("[data-t]").forEach((node) => { node.textContent = t(node.textContent); });
+  $("#term").placeholder = $("#term").ariaLabel = t("Search for a title or author");
+  $(".tabs").ariaLabel = t("Views");
+  $("#format").ariaLabel = t("Format");
+  $("#sort").ariaLabel = t("Sort by");
+
   const NAMES = { audiobook: "Audiobook", ebook: "Ebook" };
-  const label = (format, state) => state === "downloaded" ? `Have ${NAMES[format].toLowerCase()}` : `${NAMES[format]} ${state}`;
+  const label = (format, state) => t(state === "downloaded" ? `Have ${format}` : `${NAMES[format]} ${state}`);
   let view = "add", page = 1, shown = null, setup = null, timer;
 
-  // Calls the plugin: a GET, or a POST when there is something to send.
-  async function call(path, send) {
-    const init = { credentials: "same-origin" };
-    if (send) Object.assign(init, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(send) });
-    const answer = await fetch(path, init).catch(() => { throw new Error("Silo did not answer. Check your connection."); });
-    if (answer.status === 401) throw new Error("You have been signed out. Go back to Silo and open Books again.");
-    let result = {};
-    try {
-      result = JSON.parse(await answer.text());
-    } catch {
-      throw new Error(`Silo sent an answer this page can't read (${answer.status}).`);
+  const ask = (path, init) => fetch(path, { credentials: "same-origin", ...init })
+    .catch(() => { throw new Error(t("Silo did not answer. Check your connection.")); });
+
+  // Calls the plugin: a GET, or a POST when there is something to send. Slow
+  // calls answer 202 with a job, which is asked for until it is done.
+  async function call(path, send, waiting) {
+    let answer = await ask(path, send && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(send) });
+    for (let tries = 0; ; tries++) {
+      if (answer.status === 401) throw new Error(t("You have been signed out. Go back to Silo and open Books again."));
+      let result = {};
+      try {
+        result = JSON.parse(await answer.text());
+      } catch {
+        throw new Error(t("Silo sent an answer this page can't read ({n}).", { n: answer.status }));
+      }
+      if (answer.status === 202) {
+        if (tries > 30) throw new Error(t("This is taking too long. Look under My books in a few minutes."));
+        waiting?.(t("This is taking a while. Still working…"));
+        answer = await ask(`api/job?${new URLSearchParams({ id: result.job })}`);
+        continue;
+      }
+      if (answer.ok) return result;
+      const { message, n } = result.error ?? {};
+      throw new Error(message ? t(message, { n }) : t("Something went wrong ({n}).", { n: answer.status }));
     }
-    if (answer.ok) return result;
-    throw new Error(result.error?.message ?? `Something went wrong (${answer.status}).`);
   }
+
+  // Silo's sign-in for plugins lasts 5 minutes and is renewed by use. A tab
+  // left in the background stops after an hour.
+  let hiddenAt = 0;
+  setInterval(() => {
+    if (!document.hidden || Date.now() - hiddenAt < 3600e3) fetch("api/ping", { credentials: "same-origin" }).catch(() => {});
+  }, 100e3);
+  document.addEventListener("visibilitychange", () => {
+    hiddenAt = Date.now();
+    if (!document.hidden && view === "queue") load(true);
+  });
 
   const make = (tag, textContent = "", className = "") => Object.assign(document.createElement(tag), { textContent, className });
   const button = (text, className, onclick) => Object.assign(make("button", text, className), { type: "button", onclick });
@@ -150,15 +260,25 @@
       img.src = book.cover;
       box.append(img);
     }
+    if (book.state === "downloading") box.append(progress(book.percent));
     return box;
+  }
+
+  function progress(percent = 0) {
+    const bar = make("span", "", "bar");
+    const fill = make("i");
+    fill.style.width = `${percent}%`;
+    bar.append(fill);
+    return bar;
   }
 
   function badges(book) {
     const box = make("span", "", "badges");
+    if (book.new) box.append(make("span", t("New"), "badge new"));
     if (book.formats) {
       for (const f of FORMATS) if (book.formats[f]) box.append(make("span", label(f, book.formats[f]), `badge ${book.formats[f]}`));
     } else if (book.format) {
-      box.append(make("span", NAMES[book.format], `badge ${book.state}`));
+      box.append(make("span", t(NAMES[book.format]), `badge ${book.state}`));
     }
     return box;
   }
@@ -169,109 +289,159 @@
     const cover = art(book);
     cover.append(badges(book));
     node.append(cover, make("span", book.title, "name"), make("span", book.author, "by"));
+    if (book.state === "downloading") node.append(make("span", t("Downloading, {n}%", { n: book.percent ?? 0 }), "by"));
     node.redraw = () => cover.querySelector(".badges").replaceWith(badges(book));
     li.append(node);
     return li;
   }
 
+  function find(term) {
+    $("#dialog").close();
+    $("#term").value = term;
+    show("add");
+  }
+
+  // The facts are texts, or a [text, search term] pair to look for more.
   function sheet(book, facts, text, fill) {
     const body = make("div");
     const title = make("h2", book.title);
     title.id = "dialog-title";
+    const line = make("p", "", "facts");
+    for (const fact of facts.filter(Boolean)) {
+      if (line.childNodes.length) line.append(" · ");
+      line.append(Array.isArray(fact) ? button(fact[0], "link", () => find(fact[1])) : String(fact));
+    }
     const choices = make("div", "", "choices");
     const note = make("p", "", "note");
     note.setAttribute("role", "status");
-    body.append(title, make("p", facts.filter(Boolean).join(" · "), "facts"));
+    body.append(title, line);
     if (text) body.append(make("p", text, "about"));
     fill(choices, (message, tone) => { note.textContent = message; note.className = `note ${tone || ""}`; });
     body.append(choices, note);
     const wrap = make("div", "", "sheet");
     wrap.append(art(book), body);
     const close = button("×", "close", () => $("#dialog").close());
-    close.setAttribute("aria-label", "Close");
+    close.setAttribute("aria-label", t("Close"));
+    close.autofocus = true;
     $("#dialog").replaceChildren(wrap, close);
     $("#dialog").showModal();
   }
   // A click on the backdrop lands on the dialog itself.
   $("#dialog").onclick = (event) => { if (event.target === $("#dialog")) $("#dialog").close(); };
 
+  const author = (book) => book.author && [book.author, book.author];
+  // "The Stormlight Archive #1" and the like, without the number.
+  const series = (book) => book.series && [book.series, book.series.split(";")[0].replace(/[\s,(]*#[\d.\s-]*\)?\s*$/, "").slice(0, 200)];
+
   function openFound(book, node) {
-    sheet(book, [book.author, book.year, book.series], book.overview && plain(book.overview), (choices, note) => {
+    sheet(book, [author(book), book.year, series(book)], book.overview && plain(book.overview), (choices, note) => {
       for (const format of FORMATS) {
         const state = book.formats[format];
         const problem = setup?.[format].problem;
-        const add = button(state ? label(format, state) : `Add ${NAMES[format].toLowerCase()}`, "solid", async () => {
+        const add = button(state ? label(format, state) : t(`Add ${format}`), "solid", async () => {
           add.disabled = true;
-          note("Adding…");
+          // Kept outside the dialog, so opening it again cannot add twice.
+          book.adding = { ...book.adding, [format]: true };
+          note(t("Adding…"));
           try {
-            const done = await call("api/add", { id: book.id, format });
+            const done = await call("api/add", { id: book.id, format }, note);
             book.formats[format] = "wanted";
             node.redraw();
-            add.textContent = `${NAMES[format]} wanted`;
-            note(done.pending ? "Added. Chaptarr is still fetching its details." : "Added. Chaptarr is looking for it.", "ok");
+            add.textContent = label(format, "wanted");
+            note(t(done.pending ? "Added. Chaptarr is still fetching its details." : "Added. Chaptarr is looking for it."), "ok");
           } catch (e) {
             add.disabled = false;
             note(e.message, "bad");
           }
+          book.adding[format] = false;
         });
-        add.disabled = Boolean(state || problem);
+        add.disabled = Boolean(state || problem || book.adding?.[format]);
         choices.append(add);
-        if (problem && !state) note(problem, "bad");
+        if (book.adding?.[format]) note(t("Adding…"));
+        if (problem && !state) note(t(problem), "bad");
       }
     });
   }
 
-  const STATES = { wanted: "Chaptarr hasn't found a copy yet.", grabbed: "Sent to the download client.", downloaded: "Downloaded." };
+  const STATES = {
+    wanted: "Chaptarr hasn't found a copy yet.", downloading: "Downloading, {n}%.", downloaded: "Downloaded.",
+    waiting: "Chaptarr is still fetching this book's details.", stopped: "Chaptarr no longer looks for this book.",
+    failed: "Chaptarr could not add this book. Try adding it again.",
+  };
+  const adder = (book) => book.mine ? t("Added by you") : book.by && t("Added by {name}", { name: book.by });
 
   function openListed(book) {
-    sheet(book, [book.author, book.year, NAMES[book.format], book.narrator && `Read by ${book.narrator}`], STATES[book.state], (choices, note) => {
-      if (book.state !== "wanted") return;
-      const find = button("Search now", "solid", async () => {
-        find.disabled = true;
-        note("Starting…");
-        try {
-          await call(`api/find/${book.id}`, {});
-          note("Search started.", "ok");
-        } catch (e) {
-          find.disabled = false;
-          note(e.message, "bad");
-        }
-      });
-      choices.append(find);
+    const facts = [author(book), book.year, series(book), t(NAMES[book.format]), book.narrator && t("Read by {name}", { name: book.narrator }), adder(book)];
+    sheet(book, facts, t(STATES[book.state], { n: book.percent ?? 0 }), (choices, note) => {
+      const act = (text, className, path, busy, done) => {
+        const node = button(t(text), className, async () => {
+          choices.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+          note(t(busy));
+          try {
+            note(t(done(await call(path, {}, note))), "ok");
+          } catch (e) {
+            choices.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+            note(e.message, "bad");
+          }
+        });
+        choices.append(node);
+      };
+      if (book.state === "wanted") act("Search now", "solid", `api/find/${book.id}`, "Starting…", () => "Search started.");
+      if (book.cancel) {
+        act("Cancel request", "soft", `api/cancel/${book.request}`, "Cancelling…", (result) => {
+          load(true);
+          return result.running ? "Cancelled, but the download could not be stopped." : "Cancelled.";
+        });
+      }
     });
   }
 
   const words = (state) => {
     const text = (state || "unknown").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
-    return text[0].toUpperCase() + text.slice(1);
+    return t(text[0].toUpperCase() + text.slice(1));
   };
 
   function downloading(entry) {
     const li = card({ ...entry, state: "" });
-    const bar = make("span", "", "bar");
-    const fill = make("i");
-    fill.style.width = `${entry.percent}%`;
-    bar.append(fill);
-    li.querySelector(".art").append(bar);
+    li.querySelector(".art").append(progress(entry.percent));
     li.firstChild.append(make("span", `${words(entry.state)}, ${entry.percent}%`, "by"));
     if (entry.problem) {
-      const problem = make("span", entry.problem, "by bad");
+      const problem = make("span", t(entry.problem), "by bad");
       problem.style.whiteSpace = "normal";
       li.firstChild.append(problem);
     }
     return li;
   }
 
-  const problems = () => FORMATS.map((f) => setup?.[f].problem).filter(Boolean).join(" ");
+  const SHORT = { downloaded: "Has arrived", wanted: "Wanted", waiting: "Waiting", stopped: "Stopped", failed: "Not added" };
+
+  function requested(book) {
+    const li = card(book, openListed);
+    const state = book.state === "downloading" ? "" : t(SHORT[book.state]);
+    const line = [state, !book.mine && book.by].filter(Boolean).join(" · ");
+    if (line) li.firstChild.append(make("span", line, "by"));
+    return li;
+  }
+
+  const problems = () => FORMATS.map((f) => setup?.[f].problem).filter(Boolean).map((p) => t(p)).join(" ");
 
   function showPager(pages) {
     $("#pager").hidden = pages < 2;
-    $("#count").textContent = `Page ${page} of ${pages}`;
+    $("#count").textContent = t("Page {n} of {of}", { n: page, of: pages });
     for (const [id, step] of [["#prev", -1], ["#next", 1]]) {
       const target = page + step;
       $(id).disabled = target < 1 || target > pages;
-      $(id).onclick = () => { page = target; load(); };
+      $(id).onclick = async () => {
+        page = target;
+        await load();
+        $("#grid").focus();
+      };
     }
+  }
+
+  function news(count) {
+    $("#news").hidden = !count;
+    $("#news").textContent = count || "";
   }
 
   async function load(quiet) {
@@ -279,36 +449,48 @@
     // Answers for a view the visitor has left are dropped.
     const visit = shown = {};
     const current = () => shown === visit;
+    const waiting = (text) => { if (current() && !quiet) say(text); };
     $("#form").hidden = view !== "add";
+    $("#filters").hidden = view !== "wanted" && view !== "downloaded";
     if (!quiet) {
       $("#grid").replaceChildren();
       $("#pager").hidden = true;
-      say("Loading…");
+      say(t("Loading…"));
     }
     try {
       if (view === "add") {
-        if (!setup) {
-          setup = await call("api/setup");
-          if (!current()) return;
-        }
-        const term = $("#term").value.trim();
-        if (term.length < 2) return say(problems() || "Find a book, then choose audiobook or ebook.");
-        say("Searching…");
-        const data = await call(`api/search?${new URLSearchParams({ term })}`);
+        await ready;
+        if (!setup) setup = await call("api/setup");
         if (!current()) return;
+        const term = $("#term").value.trim();
+        if (term.length < 2) return say(problems() || t("Find a book, then choose audiobook or ebook."));
+        say(t("Searching…"));
+        const data = await call(`api/search?${new URLSearchParams({ term })}`, null, waiting);
+        if (!current()) return;
+        const n = data.items.length;
         $("#grid").replaceChildren(...data.items.map((b) => card(b, openFound)));
-        say(data.items.length ? problems() : "No books found.");
+        if (data.down) return say(t("The book search is not working right now, so this says nothing about your book. Try again in a few minutes."), true);
+        say(n ? problems() || t(n === 1 ? "1 book found." : "{n} books found.", { n }) : t("No books found."));
+      } else if (view === "mine") {
+        const data = await call("api/mine", null, waiting);
+        if (!current()) return;
+        $("#grid").replaceChildren(...data.items.map(requested));
+        say(data.limit ? t("You have added {n} of {of} books this month.", { n: data.used, of: data.limit })
+          : data.items.length ? "" : t("Nothing here yet. Books you add show up here."));
+        news(0);
+        const ids = data.items.filter((b) => b.new).map((b) => b.request);
+        if (ids.length) await call("api/seen", { ids });
       } else if (view === "queue") {
         const data = await call("api/queue");
         if (!current()) return;
         $("#grid").replaceChildren(...data.items.map(downloading));
-        say(!data.total ? "Nothing is downloading." : data.total > data.items.length ? `Showing ${data.items.length} of ${data.total}.` : "");
-        timer = setTimeout(() => load(true), 5000);
+        say(!data.total ? t("Nothing is downloading.") : data.total > data.items.length ? t("Showing {n} of {of}.", { n: data.items.length, of: data.total }) : "");
+        if (!document.hidden) timer = setTimeout(() => load(true), 5000);
       } else {
-        const data = await call(`api/books?${new URLSearchParams({ view, page })}`);
+        const data = await call(`api/books?${new URLSearchParams({ view, page, format: $("#format").value, sort: $("#sort").value })}`);
         if (!current()) return;
         $("#grid").replaceChildren(...data.items.map((b) => card(b, openListed)));
-        say(data.total ? "" : view === "wanted" ? "Nothing is wanted." : "Nothing downloaded yet.");
+        say(data.total ? "" : t(view === "wanted" ? "Nothing is wanted." : "Nothing downloaded yet."));
         showPager(Math.ceil(data.total / data.per_page));
       }
     } catch (e) {
@@ -318,14 +500,22 @@
     }
   }
 
-  document.querySelectorAll("[data-view]").forEach((b) => b.onclick = () => {
-    view = b.dataset.view;
+  function show(name) {
+    view = name;
     page = 1;
-    document.querySelectorAll("[data-view]").forEach((o) => o === b ? o.setAttribute("aria-current", "page") : o.removeAttribute("aria-current"));
-    load();
-  });
+    document.querySelectorAll("[data-view]").forEach((b) => b.dataset.view === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+    return load();
+  }
+  document.querySelectorAll("[data-view]").forEach((b) => { b.onclick = () => show(b.dataset.view); });
+  $("#format").onchange = $("#sort").onchange = () => { page = 1; load(); };
   $("#form").onsubmit = (event) => { event.preventDefault(); load(); };
+
+  const ready = call("api/setup").then((answer) => {
+    setup = answer;
+    if (answer.admin) $("#mine").textContent = t("Requests");
+  }).catch(() => {});
   load();
+  call("api/mine").then((data) => { if (view !== "mine") news(data.new); }).catch(() => {});
 </script>
 </body>
 </html>
