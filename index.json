@@ -3,7 +3,7 @@
     {
       "manifest": {
         "plugin_id": "local.chaptarr",
-        "version": "0.4.2",
+        "version": "0.5.0",
         "silo_api_version": "v1",
         "metadata": {
           "configuration_check": true
@@ -35,10 +35,10 @@
             "type": "scan_source.v1",
             "id": "imports",
             "display_name": "Chaptarr",
-            "description": "Scans folders when Chaptarr imports or renames books.",
+            "description": "Scans folders when Chaptarr imports, renames or deletes books.",
             "metadata": {
               "scan_source": {
-                "summary": "Scan books into Silo when Chaptarr imports or renames them. Uses the server from the plugin settings.",
+                "summary": "Scan books into Silo when Chaptarr imports, renames or deletes them. Uses the server from the plugin settings.",
                 "delivery_modes": [
                   "poll"
                 ],
@@ -98,13 +98,43 @@
             "method": "POST",
             "path": "/api/find/*",
             "access": "authenticated"
+          },
+          {
+            "id": "cancel",
+            "method": "POST",
+            "path": "/api/cancel/*",
+            "access": "authenticated"
+          },
+          {
+            "id": "seen",
+            "method": "POST",
+            "path": "/api/seen",
+            "access": "authenticated"
+          },
+          {
+            "id": "mine",
+            "method": "GET",
+            "path": "/api/mine",
+            "access": "authenticated"
+          },
+          {
+            "id": "job",
+            "method": "GET",
+            "path": "/api/job",
+            "access": "authenticated"
+          },
+          {
+            "id": "ping",
+            "method": "GET",
+            "path": "/api/ping",
+            "access": "authenticated"
           }
         ],
         "global_config_schema": [
           {
             "key": "chaptarr",
             "title": "Chaptarr server",
-            "json_schema": "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"},\"api_key\":{\"type\":\"string\"},\"library\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+            "json_schema": "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"},\"api_key\":{\"type\":\"string\"},\"library\":{\"type\":\"string\"},\"monthly_limit\":{\"type\":\"integer\",\"minimum\":0}},\"additionalProperties\":false}",
             "admin_form": {
               "destination_fields": [
                 "url"
@@ -132,6 +162,13 @@
                   "description": "The name of a Silo library. Users who can see it can use the Books page and add books. Admins always can. Empty means Audiobooks.",
                   "control": 1,
                   "placeholder": "Audiobooks"
+                },
+                {
+                  "key": "monthly_limit",
+                  "label": "Books per account and month",
+                  "description": "How many books each account can add in a calendar month. Admins have no limit. Empty means 10, and 0 means no limit.",
+                  "control": 4,
+                  "placeholder": "10"
                 }
               ]
             }
@@ -141,12 +178,12 @@
       "repo_url": "https://github.com/izzseezzs/book-silo-plugin",
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/izzseezzs/book-silo-plugin/releases/download/v0.4.2/silo-chaptarr-linux-amd64",
-          "checksum": "c5767ea6483773b0e35274fd83f9ecd066c0cf02956daf7dbce1f612ed4ba867"
+          "url": "https://github.com/izzseezzs/book-silo-plugin/releases/download/v0.5.0/silo-chaptarr-linux-amd64",
+          "checksum": "0c30b2e7a004493ed839566f03b8d250b45b607aa27d923eb6b912f983452178"
         },
         "linux/arm64": {
-          "url": "https://github.com/izzseezzs/book-silo-plugin/releases/download/v0.4.2/silo-chaptarr-linux-arm64",
-          "checksum": "f40da275a180e0c9ecdaa205ee78d92f7e4595ef4860d70580ea1891c3bb31bb"
+          "url": "https://github.com/izzseezzs/book-silo-plugin/releases/download/v0.5.0/silo-chaptarr-linux-arm64",
+          "checksum": "f8d18d4ca5ca2160f75b319ccd2f1d742614a32ee0da1de67839dafc369c8a56"
         }
       }
     }
